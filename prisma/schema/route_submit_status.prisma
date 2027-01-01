@@ -1,0 +1,18 @@
+model RouteSubmitStatus {
+  id                  String           @id @default(uuid())
+  businessDateId      String
+  businessDate        BusinessDate     @relation(fields: [businessDateId], references: [id], onDelete: Restrict)
+  distributionPointId String
+  distributionPoint   DistributionPoints @relation(fields: [distributionPointId], references: [id], onDelete: Restrict)
+  route               Int              @default(0)
+  section             String           @default("")
+  status              RouteSubmitState @default(PENDING)
+  submittedById       String?
+  submittedAt         DateTime?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  @@unique([businessDateId, distributionPointId, route, section])
+  @@index([businessDateId, distributionPointId])
+  @@map("route_submit_status")
+}

@@ -64,3 +64,8 @@ enum ShipmentDateStatus {
   TRUE
   FALSE
 }
+
+enum RouteSubmitState {
+  PENDING
+  SUBMITTED
+}

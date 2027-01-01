@@ -20,6 +20,7 @@ model DistributionPoints {
   routeWiseStts        RouteWiseStt[]
   retailerPrices       RetailerPrice[]
   byOutletStts         ByOutletStt[]
+  routeSubmitStatuses  RouteSubmitStatus[]
 
   @@index([territoryId, distributionHouseId])
   @@map("distribution_points")

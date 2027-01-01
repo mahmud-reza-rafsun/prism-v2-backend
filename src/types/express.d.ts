@@ -10,6 +10,9 @@ declare global {
         role: Role;
         distributionHouseId: string;
         regionId: string;
+        areaId: string;
+        territoryId: string;
+        distributionPointId: string;
       };
     }
   }

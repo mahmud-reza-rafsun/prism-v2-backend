@@ -7,6 +7,9 @@ export interface IRequestUser {
   email: string;
   distributionHouseId: string;
   regionId: string;
+  areaId?: string;
+  territoryId?: string;
+  distributionPointId?: string;
 }
 
 export interface ILoginUserPayload {

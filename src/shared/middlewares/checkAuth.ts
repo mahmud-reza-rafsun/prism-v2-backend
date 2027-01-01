@@ -87,6 +87,9 @@ export const checkAuth = (...authRoles: Role[]) =>
             role: user.role,
             distributionHouseId: user.distributionHouseId as string,
             regionId: user.regionId as string,
+            areaId: user.areaId as string,
+            territoryId: user.territoryId as string,
+            distributionPointId: user.distributionPointId as string,
           };
         }
 
@@ -142,7 +145,37 @@ export const checkAuth = (...authRoles: Role[]) =>
           role: (tokenData.role as Role) || Role.ADMIN,
           distributionHouseId: String(tokenData.distributionHouseId || ""),
           regionId: String(tokenData.regionId || ""),
+          areaId: String(tokenData.areaId || ""),
+          territoryId: String(tokenData.territoryId || ""),
+          distributionPointId: String(tokenData.distributionPointId || ""),
         };
+
+        // Token e scope field na thakle DB theke ene bosai (scope filter er jonno)
+        if (
+          req.user.id &&
+          !req.user.areaId &&
+          !req.user.territoryId &&
+          !req.user.distributionPointId
+        ) {
+          const dbUser = await prisma.user.findUnique({
+            where: { id: req.user.id },
+            select: {
+              areaId: true,
+              territoryId: true,
+              distributionPointId: true,
+              distributionHouseId: true,
+              regionId: true,
+            },
+          });
+          if (dbUser) {
+            req.user.areaId = dbUser.areaId || "";
+            req.user.territoryId = dbUser.territoryId || "";
+            req.user.distributionPointId = dbUser.distributionPointId || "";
+            req.user.distributionHouseId =
+              req.user.distributionHouseId || dbUser.distributionHouseId || "";
+            req.user.regionId = req.user.regionId || dbUser.regionId || "";
+          }
+        }
       }
 
       if (!req.user?.id) {

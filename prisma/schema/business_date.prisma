@@ -11,6 +11,7 @@ model BusinessDate {
   routeWiseStt          RouteWiseStt[]
   salesSummaryStatement SalesSummaryStatement[]
   stockManagement       StockManagement[]
+  routeSubmitStatus     RouteSubmitStatus[]
 
   @@map("business_date")
 }
