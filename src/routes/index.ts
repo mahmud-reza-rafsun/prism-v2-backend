@@ -19,6 +19,9 @@ import { reportsRoutes } from "../modules/reports/reports.route";
 import { dashboardRoutes } from "../modules/dashboard/dashboard.route";
 import { userRoutes } from "../modules/user/user.route";
 import { systemRoutes } from "../modules/system/system.route";
+import { qcRoutes } from "../modules/qc/qc.route";
+import { backMarginRoutes } from "../modules/back-margin/back-margin.route";
+import { userAccessRoutes } from "../modules/user-access/user-access.route";
 
 const router = Router();
 
@@ -47,5 +50,8 @@ router.use("/dashboard", dashboardRoutes);
 router.use("/user", userRoutes);
 router.use("/users", userRoutes);
 router.use("/system", systemRoutes);
+router.use("/qc", qcRoutes);
+router.use("/back-margin", backMarginRoutes);
+router.use("/user-access", userAccessRoutes);
 
 export const apiRoutes = router;

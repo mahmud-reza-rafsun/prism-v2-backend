@@ -1,0 +1,45 @@
+// QC module — shipment order vs received check + data entry QC.
+// pointId/skuId plain String (SalesPlanSkuControl pattern) — relation
+// na thakay existing model e back-relation jog korte hoy na.
+// skuId ShipmentSku ba SttSku — jekono ekta hote pare, service e
+// duto table ei check kore name bosano hoy.
+
+model QcShipmentOrder {
+  id           String   @id @default(uuid())
+  pointId      String
+  date         DateTime @db.Date
+  skuId        String
+  orderQty     Float    @default(0)
+  receivedQty  Float    @default(0)
+  remarks      String?
+  enteredById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([pointId, date, skuId])
+  @@index([pointId, date])
+  @@index([date])
+  @@map("qc_shipment_order")
+}
+
+model QcEntry {
+  id          String   @id @default(uuid())
+  pointId     String
+  date        DateTime @db.Date
+  // routeId optional input, kintu unique/upsert er jonno khali string
+  // default rakha hoyeche (null hole Postgres unique kaj kore na)
+  routeId     String   @default("")
+  skuId       String
+  salesQty    Float    @default(0)
+  stockQty    Float    @default(0)
+  memoQty     Float    @default(0)
+  remarks     String?
+  enteredById String?
+  createdAt   DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([pointId, date, routeId, skuId])
+  @@index([pointId, date])
+  @@index([date])
+  @@map("qc_entry")
+}

@@ -1,0 +1,17 @@
+// User Access Review — prottek review ekta notun row, user er last
+// row tai current status. Row na thakle user PENDING dhora hoy.
+
+model UserAccessReview {
+  id         String                 @id @default(uuid())
+  userId     String
+  reviewerId String?
+  status     UserAccessReviewStatus @default(PENDING)
+  remarks    String?
+  reviewedAt DateTime?
+  createdAt  DateTime               @default(now())
+  updatedAt  DateTime               @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@map("user_access_review")
+}

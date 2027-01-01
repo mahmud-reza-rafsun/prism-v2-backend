@@ -4,12 +4,18 @@ import { prisma } from "../../database/prisma";
 
 // Sales Plan SKU on/off — point + source onujayi off kora SKU ber kora.
 // Row na thakle default ON dhora hoy.
+// SHIPMENT_ORDER source e sttSkuId field e ShipmentSku id thake
+// (Shipment Order entry ShipmentSku diye hoy), baki source e SttSku id.
+
+// Prisma generate er ageo tsc pass er jonno cast (enum e ache)
+export const SHIPMENT_ORDER_SOURCE = "SHIPMENT_ORDER" as SalesPlanSource;
 
 export const SALES_PLAN_SOURCES: SalesPlanSource[] = [
   SalesPlanSource.SHIPMENT,
   SalesPlanSource.SSS,
   SalesPlanSource.ROUTE_WISE_STT,
   SalesPlanSource.ROUTE_WISE_STT_MEMO,
+  SHIPMENT_ORDER_SOURCE,
 ];
 
 export const parseSalesPlanSource = (value: any): SalesPlanSource | null => {
@@ -26,6 +32,8 @@ export const parseSalesPlanSource = (value: any): SalesPlanSource | null => {
     ROUTE_WISE_STT_MEMO: SalesPlanSource.ROUTE_WISE_STT_MEMO,
     ROUTE_WISE_MEMO: SalesPlanSource.ROUTE_WISE_STT_MEMO,
     ROUTE_MEMO: SalesPlanSource.ROUTE_WISE_STT_MEMO,
+    SHIPMENT_ORDER: SHIPMENT_ORDER_SOURCE,
+    SHIPMENTORDER: SHIPMENT_ORDER_SOURCE,
   };
   return aliases[key] || null;
 };

@@ -7,7 +7,7 @@ import status from "http-status";
 const createShipmentOder = catchAsync(async (req: Request, res: Response) => {
     const distributionHouseId = req.params?.distributionHouseId as string;
     const payload = req.body;
-    const result = await shipmentOrderService.createShipmentOder(distributionHouseId, payload);
+    const result = await shipmentOrderService.createShipmentOder(distributionHouseId, payload, req.user);
 
     sendResponse(res, {
         status: status.OK,

@@ -336,8 +336,8 @@ const createSalesEntry = async (user: ScopeUser, payload: any) => {
   }
 
   // --- ByOutletStt upsert ---
-  // retailerCode @unique, tai date onujayi alada row rakha jay na —
-  // existing row update hoy, aggregate date+point+sku onujayi alada thake.
+  // Composite unique (retailerCode + businessDateId + sttSkuId), tai
+  // ek outlet ek-i din e ekadhik SKU te alada row thakte pare.
   const byOutletResults: any[] = [];
   for (const item of normalized) {
     const retailerCode = item.outlet.prismID;
@@ -360,7 +360,14 @@ const createSalesEntry = async (user: ScopeUser, payload: any) => {
       sttSkuId: item.sku.id,
     };
     const row = await prisma.byOutletStt.upsert({
-      where: { retailerCode },
+      // Composite unique key — prisma generate er ageo tsc pass er jonno cast
+      where: {
+        retailerCode_businessDateId_sttSkuId: {
+          retailerCode,
+          businessDateId: payload.businessDateId,
+          sttSkuId: item.sku.id,
+        },
+      } as any,
       create: { retailerCode, ...data },
       update: data,
     });

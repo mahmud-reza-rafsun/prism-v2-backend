@@ -9,7 +9,7 @@ model ByOutletStt {
   distributionHouseId String
   territoryId         String
   distributionPointId String
-  retailerCode        String             @unique
+  retailerCode        String
   retailerName        String
   channel             String
   subChannel          String
@@ -28,6 +28,9 @@ model ByOutletStt {
   retailerPriceId     String?
   retailerPrice       RetailerPrice?     @relation(fields: [retailerPriceId], references: [id], onDelete: Restrict)
 
+  // Ek outlet ek-i din e ekadhik SKU te entry dite parbe, tai
+  // retailerCode ekla unique na — date + SKU soho composite unique
+  @@unique([retailerCode, businessDateId, sttSkuId])
   @@index([businessDateId, sttSkuId, retailerPriceId, distributionPointId])
   @@map("by_outlet_stt")
 }

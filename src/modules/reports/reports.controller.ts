@@ -4,6 +4,7 @@ import status from "http-status";
 import { catchAsync } from "../../shared/utils/catch-async";
 import { sendResponse } from "../../shared/utils/send-response";
 import { reportsService } from "./reports.service";
+import { qcService } from "../qc/qc.service";
 
 const report = (message: string, fn: (req: Request) => Promise<any>) =>
   catchAsync(async (req: Request, res: Response) => {
@@ -128,18 +129,10 @@ const getSalesStockSummary = report("Sales and stock summary fetched successfull
   reportsService.getSalesStockSummary(req.user, req.query),
 );
 
-// QC — schema te QC model nai, tai supported na bole janano hoy
-const getQcSummary = catchAsync(async (_req: Request, res: Response) => {
-  sendResponse(res, {
-    status: status.OK,
-    success: true,
-    message: "QC report is not supported by current schema",
-    data: {
-      supported: false,
-      reason: "Schema te QC model nai — QC table add korle report banano jabe",
-    },
-  });
-});
+// QC summary — QC module thekei ashe (GET /qc/summary er motoi)
+const getQcSummary = report("QC summary fetched successfully", (req) =>
+  qcService.getSummary(req.user, req.query),
+);
 
 export const reportsController = {
   getSss,

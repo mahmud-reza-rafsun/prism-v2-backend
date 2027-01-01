@@ -1,0 +1,28 @@
+// Back Margin letter — file DB tei base64 hishebe rakha hoy (simple),
+// baire fileUrl thakle setao rakha jay. houseId/pointId dutoi optional:
+// point letter, house letter, ba company-wide (dutoi null) hote pare.
+// marginRate (%) letter er sathe dile Top Sheet oi rate diyei hisab kore.
+
+model BackMarginLetter {
+  id            String                 @id @default(uuid())
+  houseId       String?
+  pointId       String?
+  month         Int
+  year          Int
+  title         String
+  fileName      String
+  fileUrl       String?
+  contentBase64 String?                @db.Text
+  mimeType      String?
+  fileSize      Int?
+  marginRate    Float?
+  uploadedById  String?
+  status        BackMarginLetterStatus @default(UPLOADED)
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  @@index([year, month])
+  @@index([pointId, year, month])
+  @@index([houseId, year, month])
+  @@map("back_margin_letter")
+}

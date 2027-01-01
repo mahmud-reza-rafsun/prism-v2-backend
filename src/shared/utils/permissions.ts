@@ -51,11 +51,28 @@ export const PERMISSIONS = {
     approve: [Role.SUPER_ADMIN, Role.ADMIN, Role.BUSINESS_MANAGER],
   },
   reports: { view: "ALL", export: "ALL", download: "ALL" },
-  qc: { view: "ALL", entry: "WRITERS" },
-  backMargin: { view: "ALL", upload: "WRITERS" },
+  qc: {
+    view: "ALL",
+    // QC entry shudhu BM / CX Admin (ADMIN) / Super Admin / Computer Operator
+    entry: [
+      Role.BUSINESS_MANAGER, Role.ADMIN, Role.SUPER_ADMIN,
+      Role.COMPUTER_OPERATOR,
+    ],
+  },
+  backMargin: {
+    view: "ALL",
+    download: "ALL",
+    topSheet: "ALL",
+    // Letter upload shudhu Finance Controller / Accounts Officer / BM /
+    // CX Admin (ADMIN) / Super Admin
+    upload: [
+      Role.FINANCE_CONTROLLER, Role.ACCOUNTS_OFFICER, Role.BUSINESS_MANAGER,
+      Role.ADMIN, Role.SUPER_ADMIN,
+    ],
+  },
   userAccessReview: {
     view: [Role.SUPER_ADMIN, Role.ADMIN, Role.HEAD_OF_TRADE],
-    review: [Role.SUPER_ADMIN, Role.ADMIN],
+    review: [Role.SUPER_ADMIN, Role.ADMIN, Role.HEAD_OF_TRADE],
   },
   userManagement: {
     view: [Role.SUPER_ADMIN, Role.ADMIN, Role.HEAD_OF_TRADE],

@@ -3,8 +3,14 @@ import status from "http-status";
 import { prisma } from "../../database/prisma";
 import { AppError } from "../../shared/errors/app-error";
 import { DhCreateShipmentOrder } from "../../interface/shipment.interface";
+import { writeAuditLog } from "../../shared/utils/audit-log";
+import { ScopeUser } from "../../shared/utils/scope";
+import {
+    getDisabledSkuIds,
+    SHIPMENT_ORDER_SOURCE,
+} from "../../shared/utils/sku-control";
 
-const createShipmentOder = async (distributionHouseId: string, payload: DhCreateShipmentOrder) => {
+const createShipmentOder = async (distributionHouseId: string, payload: DhCreateShipmentOrder, user?: ScopeUser) => {
     if (!distributionHouseId) {
         throw new AppError(status.BAD_REQUEST, "Distribution House ID is required");
     }
@@ -27,6 +33,27 @@ const createShipmentOder = async (distributionHouseId: string, payload: DhCreate
 
     const skuMap = new Map(skus.map((sku) => [sku.code, sku.id]));
     const skuIds = Array.from(skuMap.values());
+
+    // Sales Plan SKU on/off (SHIPMENT_ORDER source) — house er sob point e
+    // off thakle oi ShipmentSku diye order entry hobe na (SHIPMENT logic er moto)
+    const housePoints = await prisma.distributionPoints.findMany({
+        where: { distributionHouseId },
+        select: { id: true },
+    });
+    const disabledPerPoint = await Promise.all(
+        housePoints.map((pt: any) =>
+            getDisabledSkuIds(pt.id, SHIPMENT_ORDER_SOURCE),
+        ),
+    );
+    // Payload e SKU code ba id — dutoi candidate hishebe check hobe
+    const candidateSkuIds = [...new Set([...skuIds, ...allSkuCodes])];
+    const fullyDisabled = new Set(
+        candidateSkuIds.filter(
+            (id: string) =>
+                housePoints.length > 0 &&
+                disabledPerPoint.every((set: Set<string>) => set.has(id)),
+        ),
+    );
 
     const prices = await prisma.distributorPrice.findMany({
         where: {
@@ -65,6 +92,14 @@ const createShipmentOder = async (distributionHouseId: string, payload: DhCreate
 
             const formattedQuantity = parseFloat(Number(item.quantity).toFixed(2));
 
+            // Off SKU block — quantity 0 diye purono order clear kora jabe
+            if (formattedQuantity > 0 && fullyDisabled.has(actualSkuId)) {
+                throw new AppError(
+                    status.BAD_REQUEST,
+                    `SKU '${item.shipmentSkuId}' Sales Plan e Shipment Order source theke off kora ache`
+                );
+            }
+
             return prisma.shipmentOrder.upsert({
                 where: {
                     shipmentSkuId_targetDate_distributionHouseId: {
@@ -102,6 +137,22 @@ const createShipmentOder = async (distributionHouseId: string, payload: DhCreate
     });
 
     const results = await prisma.$transaction(operations);
+
+    if (user) {
+        await writeAuditLog(user, {
+            action: "SHIPMENT_ORDER_CREATE",
+            module: "SHIPMENT_ORDER",
+            entity: "ShipmentOrder",
+            details: {
+                distributionHouseId,
+                orders: results.map((order: any) => ({
+                    shipmentSkuId: order.shipmentSkuId,
+                    quantity: order.quantity,
+                    targetDate: new Date(order.targetDate).toISOString().slice(0, 10),
+                })),
+            },
+        });
+    }
 
     const groupedResult = results.reduce((acc, order) => {
         const dateKey = new Date(order.targetDate).toISOString().split('T')[0];

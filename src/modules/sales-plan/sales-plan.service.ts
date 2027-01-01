@@ -10,7 +10,10 @@ import {
   resolvePointId,
   ScopeUser,
 } from "../../shared/utils/scope";
-import { parseSalesPlanSource } from "../../shared/utils/sku-control";
+import {
+  parseSalesPlanSource,
+  SHIPMENT_ORDER_SOURCE,
+} from "../../shared/utils/sku-control";
 import { writeAuditLog } from "../../shared/utils/audit-log";
 
 // Sales Plan Entry — point + SKU onujayi plan, status ACTIVE/INACTIVE.
@@ -149,7 +152,8 @@ const updateSalesPlanStatus = async (
 };
 
 // ---------- Sales Plan SKU on/off control (by point + source) ----------
-// Dropdown source: SHIPMENT / SSS / ROUTE_WISE_STT / ROUTE_WISE_STT_MEMO
+// Dropdown source: SHIPMENT / SSS / ROUTE_WISE_STT / ROUTE_WISE_STT_MEMO /
+// SHIPMENT_ORDER (Shipment Order entry, ShipmentSku list)
 // Row na thakle SKU default ON. Edit shudhu BM / CX Admin / Super Admin
 // (route e enforce), baki role view.
 
@@ -158,7 +162,7 @@ const resolveSource = (value: any): SalesPlanSource => {
   if (!source) {
     throw new AppError(
       status.BAD_REQUEST,
-      "source must be SHIPMENT, SSS, ROUTE_WISE_STT or ROUTE_WISE_STT_MEMO",
+      "source must be SHIPMENT, SSS, ROUTE_WISE_STT, ROUTE_WISE_STT_MEMO or SHIPMENT_ORDER",
     );
   }
   return source;
@@ -171,19 +175,37 @@ const getSkuControls = async (user: ScopeUser, query: any) => {
     query.pointId || query.distributionPointId,
   );
   const point = await assertPointAccess(user, pointId);
+  // SHIPMENT_ORDER source e ShipmentSku list, baki source e SttSku list
+  const skuQuery =
+    source === SHIPMENT_ORDER_SOURCE
+      ? prisma.shipmentSku
+          .findMany({
+            orderBy: { name: "asc" },
+            select: {
+              id: true,
+              name: true,
+              code: true,
+              packSize: true,
+              isActive: true,
+            },
+          })
+          .then((rows: any[]) =>
+            rows.map((row) => ({ ...row, brand: null, family: null })),
+          )
+      : prisma.sttSku.findMany({
+          orderBy: { name: "asc" },
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            packSize: true,
+            isActive: true,
+            brand: { select: { id: true, name: true } },
+            family: { select: { id: true, name: true } },
+          },
+        });
   const [skus, controls] = await Promise.all([
-    prisma.sttSku.findMany({
-      orderBy: { name: "asc" },
-      select: {
-        id: true,
-        name: true,
-        code: true,
-        packSize: true,
-        isActive: true,
-        brand: { select: { id: true, name: true } },
-        family: { select: { id: true, name: true } },
-      },
-    }),
+    skuQuery,
     prisma.salesPlanSkuControl.findMany({
       where: { pointId, source },
     }),
@@ -253,7 +275,11 @@ const updateSkuControl = async (user: ScopeUser, payload: any) => {
     if (typeof entry.isEnabled !== "boolean") {
       throw new AppError(status.BAD_REQUEST, "isEnabled must be true or false");
     }
-    const sku = await prisma.sttSku.findUnique({ where: { id: sttSkuId } });
+    // SHIPMENT_ORDER source e id ta ShipmentSku er, baki te SttSku er
+    const sku =
+      source === SHIPMENT_ORDER_SOURCE
+        ? await prisma.shipmentSku.findUnique({ where: { id: sttSkuId } })
+        : await prisma.sttSku.findUnique({ where: { id: sttSkuId } });
     if (!sku) throw new AppError(status.BAD_REQUEST, `Invalid sttSkuId: ${sttSkuId}`);
     const before = await prisma.salesPlanSkuControl.findUnique({
       where: { pointId_source_sttSkuId: { pointId, source, sttSkuId } },

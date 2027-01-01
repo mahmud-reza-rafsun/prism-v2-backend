@@ -30,11 +30,25 @@ enum SalesPlanStatus {
 }
 
 // Sales Plan SKU on/off kon source er jonno
+// SHIPMENT_ORDER = Shipment Order entry (ShipmentSku), baki gula SttSku
 enum SalesPlanSource {
   SHIPMENT
   SSS
   ROUTE_WISE_STT
   ROUTE_WISE_STT_MEMO
+  SHIPMENT_ORDER
+}
+
+enum BackMarginLetterStatus {
+  UPLOADED
+  APPROVED
+  REJECTED
+}
+
+enum UserAccessReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum SttSkuStatus {
