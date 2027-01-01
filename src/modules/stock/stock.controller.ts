@@ -55,7 +55,12 @@ const transferOwnPoint = respond("Point to point transfer completed successfully
   stockService.transferOwnPoint(req.user, req.body),
 );
 
+const getTransferReport = respond("Stock transfer report fetched successfully", status.OK, (req) =>
+  stockService.getTransferReport(req.user, req.query),
+);
+
 export const stockController = {
+  getTransferReport,
   getStockManagement,
   createStockEntry,
   getStockReport,

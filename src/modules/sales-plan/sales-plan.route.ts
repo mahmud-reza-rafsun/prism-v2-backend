@@ -17,6 +17,17 @@ const planWriters = [
   Role.COMPUTER_OPERATOR,
 ];
 
+// SKU on/off edit shudhu BM / CX Admin (ADMIN) / Super Admin, baki view
+const skuControlEditors = [
+  Role.SUPER_ADMIN,
+  Role.ADMIN,
+  Role.BUSINESS_MANAGER,
+];
+
+router.get("/sku-control", checkAuth(...ALL_ROLES), salesPlanController.getSkuControls);
+router.patch("/sku-control", checkAuth(...skuControlEditors), salesPlanController.updateSkuControl);
+router.post("/sku-control", checkAuth(...skuControlEditors), salesPlanController.updateSkuControl);
+
 router.get("/", checkAuth(...ALL_ROLES), salesPlanController.getSalesPlans);
 router.get("/:id", checkAuth(...ALL_ROLES), salesPlanController.getSalesPlanById);
 router.post("/", checkAuth(...planWriters), salesPlanController.createSalesPlan);

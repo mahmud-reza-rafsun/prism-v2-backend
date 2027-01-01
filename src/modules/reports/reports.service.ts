@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
+import { SalesPlanSource } from "@prisma/client";
 import status from "http-status";
 import { prisma } from "../../database/prisma";
 import { AppError } from "../../shared/errors/app-error";
@@ -12,6 +13,7 @@ import {
   toFloat,
   toInt,
 } from "../../shared/utils/scope";
+import { getDisabledSkuIds } from "../../shared/utils/sku-control";
 
 // Reports — sob report e role scope filter thakbe.
 // ADS = Average Daily Sales (assumption): date range e total STT / din songkhya.
@@ -94,6 +96,8 @@ const getSss = async (user: ScopeUser, query: any) => {
   if (pointId) {
     await assertPointAccess(user, pointId);
     where.routeSection = { distributionPointsId: pointId };
+    const disabled = await getDisabledSkuIds(pointId, SalesPlanSource.SSS);
+    if (disabled.size) where.sttSkuId = { notIn: [...disabled] };
   } else {
     const allowed = await getAllowedPointIds(user);
     if (allowed !== null)
@@ -140,6 +144,16 @@ const getRouteWise = async (user: ScopeUser, query: any, kind: "stt" | "memo") =
     ...(await businessDateWhere(query)),
     ...(await pointWhere(user, query)),
   };
+  const routePointId = query.distributionPointId || query.pointId;
+  if (routePointId) {
+    const disabled = await getDisabledSkuIds(
+      routePointId,
+      kind === "stt"
+        ? SalesPlanSource.ROUTE_WISE_STT
+        : SalesPlanSource.ROUTE_WISE_STT_MEMO,
+    );
+    if (disabled.size) where.sttSkuId = { notIn: [...disabled] };
+  }
   if (query.sttSkuId) where.sttSkuId = query.sttSkuId;
   if (query.route !== undefined) where.route = toInt(query.route);
   const model: any = kind === "stt" ? prisma.routeWiseStt : prisma.routeWiseMemo;

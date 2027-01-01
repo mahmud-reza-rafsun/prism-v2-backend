@@ -21,6 +21,7 @@ const stockWriters = [
 router.get("/stock-management", checkAuth(...ALL_ROLES), stockController.getStockManagement);
 router.post("/stock-management", checkAuth(...stockWriters), stockController.createStockEntry);
 router.get("/report", checkAuth(...ALL_ROLES), stockController.getStockReport);
+router.get("/transfer-report", checkAuth(...ALL_ROLES), stockController.getTransferReport);
 
 // Add New IGT + accept/reject
 router.get("/igt", checkAuth(...ALL_ROLES), stockController.getIgtList);

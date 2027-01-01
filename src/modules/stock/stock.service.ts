@@ -14,6 +14,7 @@ import {
   toFloat,
   toInt,
 } from "../../shared/utils/scope";
+import { writeAuditLog } from "../../shared/utils/audit-log";
 
 // Stock Management — New Shipment existing module e ache, ekhane
 // StockManagement entry/report, Add New IGT (accept/reject),
@@ -125,6 +126,7 @@ const getStockReport = async (user: ScopeUser, query: any) => {
   return {
     stockManagement: stock.data,
     totals: stock.totals,
+    transfers: (await getTransferReport(user, query)).data,
     ownPoint: {
       rows: ownAggregate._count.id,
       pointOnHandStock: ownAggregate._sum.pointOnHandStock || 0,
@@ -367,6 +369,14 @@ const transferOwnPoint = async (user: ScopeUser, payload: any) => {
   const toRow = await prisma.ownPointDistribution.findFirst({
     where: { distributionPointId: toPointId, sttSkuId },
   });
+  const fromPoint = await prisma.distributionPoints.findUnique({
+    where: { id: fromPointId },
+    select: { id: true, name: true, code: true },
+  });
+  const sku = await prisma.sttSku.findUnique({
+    where: { id: sttSkuId },
+    select: { id: true, name: true, code: true },
+  });
   const [updatedFrom, updatedTo] = await prisma.$transaction([
     prisma.ownPointDistribution.update({
       where: { id: fromRow.id },
@@ -392,7 +402,106 @@ const transferOwnPoint = async (user: ScopeUser, payload: any) => {
           },
         }),
   ]);
-  return { from: updatedFrom, to: updatedTo, amount };
+  // Transfer history log — report e Transfer Point + Receiver Point naam
+  const transferLog = await prisma.stockTransferLog.create({
+    data: {
+      fromPointId,
+      fromPointName: fromPoint?.name || "",
+      toPointId,
+      toPointName: toPoint.name,
+      sttSkuId,
+      sttSkuName: sku?.name || null,
+      amount,
+      transferredById: user.id,
+    },
+  });
+  await writeAuditLog(user, {
+    action: "STOCK_TRANSFER",
+    module: "STOCK",
+    entity: "StockTransferLog",
+    entityId: transferLog.id,
+    pointId: fromPointId,
+    details: {
+      transferPoint: fromPoint?.name,
+      receiverPoint: toPoint.name,
+      sku: sku?.name,
+      amount,
+    },
+  });
+  return {
+    from: updatedFrom,
+    to: updatedTo,
+    amount,
+    transferPoint: fromPoint,
+    receiverPoint: { id: toPoint.id, name: toPoint.name, code: toPoint.code },
+    sku,
+    transferLog,
+  };
+};
+
+// Stock Transfer Report — Transfer Point (sender) + Receiver Point naam soho
+const getTransferReport = async (user: ScopeUser, query: any) => {
+  const where: any = {};
+  const pointId = query.pointId || query.distributionPointId;
+  if (pointId) {
+    await assertPointAccess(user, pointId);
+    where.OR = [{ fromPointId: pointId }, { toPointId: pointId }];
+  } else {
+    const allowed = await getAllowedPointIds(user);
+    if (allowed !== null) {
+      where.OR = [
+        { fromPointId: { in: allowed } },
+        { toPointId: { in: allowed } },
+      ];
+    }
+  }
+  if (query.fromPointId) where.fromPointId = query.fromPointId;
+  if (query.toPointId) where.toPointId = query.toPointId;
+  if (query.sttSkuId) where.sttSkuId = query.sttSkuId;
+  if (query.from || query.to) {
+    where.createdAt = {};
+    if (query.from) where.createdAt.gte = new Date(query.from);
+    if (query.to)
+      where.createdAt.lt = new Date(
+        new Date(query.to).getTime() + 24 * 60 * 60 * 1000,
+      );
+  }
+  if (query.search) {
+    const search = String(query.search);
+    where.AND = [
+      ...(where.OR ? [{ OR: where.OR }] : []),
+      {
+        OR: [
+          { fromPointName: { contains: search, mode: "insensitive" } },
+          { toPointName: { contains: search, mode: "insensitive" } },
+          { sttSkuName: { contains: search, mode: "insensitive" } },
+        ],
+      },
+    ];
+    delete where.OR;
+  }
+  const { page, limit, skip, take } = getPagination(query);
+  const [rows, total, aggregate] = await Promise.all([
+    prisma.stockTransferLog.findMany({
+      where,
+      skip,
+      take,
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.stockTransferLog.count({ where }),
+    prisma.stockTransferLog.aggregate({ where, _sum: { amount: true } }),
+  ]);
+  const data = rows.map((r: any) => ({
+    ...r,
+    transferPoint: r.fromPointName,
+    receiverPoint: r.toPointName,
+    date: r.createdAt,
+  }));
+  return {
+    data,
+    totals: { totalAmount: aggregate._sum.amount || 0, transfers: total },
+    meta: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 },
+  };
 };
 
 export const stockService = {
@@ -405,4 +514,5 @@ export const stockService = {
   getOwnPointDistribution,
   createOwnPointEntry,
   transferOwnPoint,
+  getTransferReport,
 };

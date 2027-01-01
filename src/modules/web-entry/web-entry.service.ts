@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { BusinessDateStatus, Role, RouteSubmitState } from "@prisma/client";
+import { BusinessDateStatus, Role, RouteSubmitState, SalesPlanSource } from "@prisma/client";
 import status from "http-status";
 import { prisma } from "../../database/prisma";
 import { AppError } from "../../shared/errors/app-error";
@@ -11,6 +11,8 @@ import {
   toFloat,
   toInt,
 } from "../../shared/utils/scope";
+import { getDisabledSkuIds } from "../../shared/utils/sku-control";
+import { writeAuditLog } from "../../shared/utils/audit-log";
 
 // Web Entry — sudhu Sales entry.
 // Mode 1: specific outlet entries [{outletId/retailerCode, sttSkuId, stt, memo}]
@@ -379,6 +381,12 @@ const createSalesEntry = async (user: ScopeUser, payload: any) => {
       ...brandAggregates.map((b) => b.sku.id),
     ]),
   ];
+  // Sales Plan SKU on/off — off SKU oi source er aggregate e asbe na
+  const [disabledSss, disabledRouteStt, disabledRouteMemo] = await Promise.all([
+    getDisabledSkuIds(pointId, SalesPlanSource.SSS),
+    getDisabledSkuIds(pointId, SalesPlanSource.ROUTE_WISE_STT),
+    getDisabledSkuIds(pointId, SalesPlanSource.ROUTE_WISE_STT_MEMO),
+  ]);
   const routeWiseSttResults: any[] = [];
   const routeWiseMemoResults: any[] = [];
   const sssResults: any[] = [];
@@ -431,15 +439,18 @@ const createSalesEntry = async (user: ScopeUser, payload: any) => {
       const existingStt = await prisma.routeWiseStt.findFirst({
         where: sttWhere,
       });
-      const routeWiseStt = existingStt
-        ? await prisma.routeWiseStt.update({
-            where: { id: existingStt.id },
-            data: { totalStt: group.stt, ...names },
-          })
-        : await prisma.routeWiseStt.create({
-            data: { ...sttWhere, totalStt: group.stt, ...names },
-          });
-      routeWiseSttResults.push(routeWiseStt);
+      const routeWiseStt = disabledRouteStt.has(skuId)
+        ? existingStt
+        : existingStt
+          ? await prisma.routeWiseStt.update({
+              where: { id: existingStt.id },
+              data: { totalStt: group.stt, ...names },
+            })
+          : await prisma.routeWiseStt.create({
+              data: { ...sttWhere, totalStt: group.stt, ...names },
+            });
+      if (routeWiseStt && !disabledRouteStt.has(skuId))
+        routeWiseSttResults.push(routeWiseStt);
 
       // Target outlet / successful call — payload dile setai, na dile hisab theke
       const routeOutletCount = await prisma.outlet.count({
@@ -461,18 +472,23 @@ const createSalesEntry = async (user: ScopeUser, payload: any) => {
       const existingMemo = await prisma.routeWiseMemo.findFirst({
         where: memoWhere,
       });
-      const routeWiseMemo = existingMemo
-        ? await prisma.routeWiseMemo.update({
-            where: { id: existingMemo.id },
-            data: { target, successfulCall, ...names },
-          })
-        : await prisma.routeWiseMemo.create({
-            data: { ...memoWhere, target, successfulCall, ...names },
-          });
-      routeWiseMemoResults.push(routeWiseMemo);
+      const routeWiseMemo = disabledRouteMemo.has(skuId)
+        ? existingMemo
+        : existingMemo
+          ? await prisma.routeWiseMemo.update({
+              where: { id: existingMemo.id },
+              data: { target, successfulCall, ...names },
+            })
+          : await prisma.routeWiseMemo.create({
+              data: { ...memoWhere, target, successfulCall, ...names },
+            });
+      if (routeWiseMemo && !disabledRouteMemo.has(skuId))
+        routeWiseMemoResults.push(routeWiseMemo);
 
       // --- SSS aggregate — sales korlei SSS e show hobe ---
-      const sss = await upsertSalesSummary({
+      const sss = disabledSss.has(skuId)
+        ? null
+        : await upsertSalesSummary({
         businessDate,
         point,
         pointId,
@@ -489,6 +505,17 @@ const createSalesEntry = async (user: ScopeUser, payload: any) => {
     }
   }
 
+  await writeAuditLog(user, {
+    action: "SALES_ENTRY",
+    module: "WEB_ENTRY",
+    entity: "ByOutletStt",
+    pointId,
+    details: {
+      businessDateId: payload.businessDateId,
+      entries: normalized.length,
+      brandEntries: brandAggregates.length,
+    },
+  });
   return {
     businessDateId: payload.businessDateId,
     distributionPointId: pointId,
@@ -751,6 +778,12 @@ const syncData = async (user: ScopeUser, payload: any) => {
   });
   const outletMap = new Map<string, any>(outletsForRows.map((o: any) => [o.prismID, o]));
 
+  // Sales Plan SKU on/off — off SKU oi source er aggregate e asbe na
+  const [disabledSss, disabledRouteStt, disabledRouteMemo] = await Promise.all([
+    getDisabledSkuIds(pointId, SalesPlanSource.SSS),
+    getDisabledSkuIds(pointId, SalesPlanSource.ROUTE_WISE_STT),
+    getDisabledSkuIds(pointId, SalesPlanSource.ROUTE_WISE_STT_MEMO),
+  ]);
   const routeWiseSttResults: any[] = [];
   const routeWiseMemoResults: any[] = [];
   const sssResults: any[] = [];
@@ -826,7 +859,9 @@ const syncData = async (user: ScopeUser, payload: any) => {
           });
       routeWiseMemoResults.push(routeWiseMemo);
 
-      const sss = await upsertSalesSummary({
+      const sss = disabledSss.has(skuId)
+        ? null
+        : await upsertSalesSummary({
         businessDate,
         point,
         pointId,

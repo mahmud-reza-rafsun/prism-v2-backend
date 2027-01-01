@@ -68,7 +68,29 @@ const updateSalesPlanStatus = catchAsync(
   },
 );
 
+const getSkuControls = catchAsync(async (req: Request, res: Response) => {
+  const result = await salesPlanService.getSkuControls(req.user, req.query);
+  sendResponse(res, {
+    status: status.OK,
+    success: true,
+    message: "Sales plan SKU controls fetched successfully",
+    data: result,
+  });
+});
+
+const updateSkuControl = catchAsync(async (req: Request, res: Response) => {
+  const result = await salesPlanService.updateSkuControl(req.user, req.body);
+  sendResponse(res, {
+    status: status.OK,
+    success: true,
+    message: "Sales plan SKU control updated successfully",
+    data: result,
+  });
+});
+
 export const salesPlanController = {
+  getSkuControls,
+  updateSkuControl,
   getSalesPlans,
   getSalesPlanById,
   createSalesPlan,

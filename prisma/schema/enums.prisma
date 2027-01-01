@@ -29,6 +29,14 @@ enum SalesPlanStatus {
   INACTIVE
 }
 
+// Sales Plan SKU on/off kon source er jonno
+enum SalesPlanSource {
+  SHIPMENT
+  SSS
+  ROUTE_WISE_STT
+  ROUTE_WISE_STT_MEMO
+}
+
 enum SttSkuStatus {
   ACTIVE
   INACTIVE

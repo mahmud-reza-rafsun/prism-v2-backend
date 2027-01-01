@@ -1,0 +1,56 @@
+// Sales Plan SKU on/off control — point + source onujayi.
+// Source: Shipment / SSS / Route Wise STT / Route Wise STT Memo.
+// Row na thakle SKU default ON; isEnabled=false hole oi source e bondho.
+model SalesPlanSkuControl {
+  id          String          @id @default(uuid())
+  pointId     String
+  source      SalesPlanSource
+  sttSkuId    String
+  isEnabled   Boolean         @default(true)
+  updatedById String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@unique([pointId, source, sttSkuId])
+  @@index([pointId, source])
+  @@map("sales_plan_sku_control")
+}
+
+// Stock transfer history — report e Transfer Point (sender) ar
+// Receiver Point er naam dekhanor jonno prottek transfer log hoy.
+model StockTransferLog {
+  id              String   @id @default(uuid())
+  fromPointId     String
+  fromPointName   String
+  toPointId       String
+  toPointName     String
+  sttSkuId        String
+  sttSkuName      String?
+  amount          Float
+  transferredById String?
+  createdAt       DateTime @default(now())
+
+  @@index([fromPointId, createdAt])
+  @@index([toPointId, createdAt])
+  @@map("stock_transfer_log")
+}
+
+// Audit log — ke kokhon ki edit korlo, sob module er jonno
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  userName  String?
+  userRole  String?
+  action    String
+  module    String
+  entity    String?
+  entityId  String?
+  pointId   String?
+  details   Json?
+  createdAt DateTime @default(now())
+
+  @@index([module, createdAt])
+  @@index([userId, createdAt])
+  @@index([pointId, createdAt])
+  @@map("audit_log")
+}

@@ -18,6 +18,7 @@ import { finalSubmitRoutes } from "../modules/final-submit/final-submit.route";
 import { reportsRoutes } from "../modules/reports/reports.route";
 import { dashboardRoutes } from "../modules/dashboard/dashboard.route";
 import { userRoutes } from "../modules/user/user.route";
+import { systemRoutes } from "../modules/system/system.route";
 
 const router = Router();
 
@@ -45,5 +46,6 @@ router.use("/reports", reportsRoutes);
 router.use("/dashboard", dashboardRoutes);
 router.use("/user", userRoutes);
 router.use("/users", userRoutes);
+router.use("/system", systemRoutes);
 
 export const apiRoutes = router;

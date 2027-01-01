@@ -2,6 +2,8 @@ import status from "http-status";
 import { prisma } from "../../database/prisma";
 import { AppError } from "../../shared/errors/app-error";
 import { INewShipmentPayload } from "../../interface/shipment.interface";
+import { SalesPlanSource } from "@prisma/client";
+import { getDisabledSkuIds } from "../../shared/utils/sku-control";
 
 const createNewShipment = async (
     distributionHouseId: string,
@@ -37,6 +39,26 @@ const createNewShipment = async (
         }
         skuMap.set(sku.id.toLowerCase(), sku.id);
     });
+    // Sales Plan SKU on/off (Shipment source) — house er sob point e
+    // off thakle oi SKU shipment entry te asbe na
+    const housePoints = await prisma.distributionPoints.findMany({
+      where: { distributionHouseId },
+      select: { id: true },
+    });
+    const disabledPerPoint = await Promise.all(
+      housePoints.map((pt: any) =>
+        getDisabledSkuIds(pt.id, SalesPlanSource.SHIPMENT),
+      ),
+    );
+    const fullyDisabled = new Set(
+      skus
+        .map((sku: any) => sku.id)
+        .filter(
+          (id: string) =>
+            housePoints.length > 0 &&
+            disabledPerPoint.every((set: Set<string>) => set.has(id)),
+        ),
+    );
     const operations = payload.items.map((item) => {
         const cleanSkuInput = item.sttSkuId.trim().toLowerCase();
         const actualSkuId = skuMap.get(cleanSkuInput);
@@ -45,6 +67,12 @@ const createNewShipment = async (
             throw new AppError(
                 status.BAD_REQUEST,
                 `Invalid SKU Code or ID: '${item.sttSkuId}' does not exist in SttSku table.`
+            );
+        }
+        if (fullyDisabled.has(actualSkuId)) {
+            throw new AppError(
+                status.BAD_REQUEST,
+                `SKU '${item.sttSkuId}' Sales Plan e Shipment source theke off kora ache`
             );
         }
         const inputValue = parseFloat(Number(item.shipmentQuantity || 0).toFixed(2));
