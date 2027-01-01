@@ -2,12 +2,14 @@
 import status from "http-status";
 import { prisma } from "../../database/prisma";
 import { AppError } from "../../shared/errors/app-error";
+import { writeAuditLog } from "../../shared/utils/audit-log";
 import { getPagination } from "../../shared/utils/pagination";
 import {
   assertPointAccess,
   getAllowedPointIds,
   ScopeUser,
 } from "../../shared/utils/scope";
+import { outletEditPermissionService } from "./outlet-edit-permission.service";
 
 // Outlet / Retailer Management — hierarchy Region>Area>House>Territory>Point>Section>Outlet
 // Scope: point relation diye filter, global role sob dekhbe.
@@ -34,6 +36,8 @@ const OUTLET_FIELDS = [
   "tpg",
   "pmmInformation",
   "dccScope",
+  "address",
+  "status",
   "distributionPointsId",
   "sttSkuId",
 ] as const;
@@ -158,12 +162,45 @@ const getOutletById = async (user: ScopeUser, id: string) => {
   return outlet;
 };
 
+// Edit form-er sohoj naam -> model field
+const FIELD_ALIASES: Record<string, string> = {
+  name: "retailerName",
+  route: "routeNumber",
+  cluster: "clusterName",
+  owner: "ownerName",
+  mobile: "contactNumber",
+  phone: "contactNumber",
+};
+
+// Optional field — null/"" dile clear kora jabe
+const NULLABLE_FIELDS = [
+  "partnerCode",
+  "pmmInformation",
+  "dccScope",
+  "address",
+] as const;
+
 const pickFields = (payload: any) => {
   const data: any = {};
-  for (const field of OUTLET_FIELDS) {
-    if (payload[field] !== undefined && payload[field] !== null) {
-      data[field] = String(payload[field]);
+  for (const [alias, field] of Object.entries(FIELD_ALIASES)) {
+    if (payload[field] === undefined && payload[alias] !== undefined) {
+      payload = { ...payload, [field]: payload[alias] };
     }
+  }
+  for (const field of OUTLET_FIELDS) {
+    if (payload[field] === undefined) continue;
+    if (payload[field] === null || payload[field] === "") {
+      if ((NULLABLE_FIELDS as readonly string[]).includes(field)) {
+        data[field] = null;
+      } else if (payload[field] === "") {
+        throw new AppError(status.BAD_REQUEST, `${field} khali rakha jabe na`);
+      }
+      continue;
+    }
+    data[field] = String(payload[field]).trim();
+  }
+  if (data.status && data.status !== "ACTIVE" && data.status !== "INACTIVE") {
+    throw new AppError(status.BAD_REQUEST, "status must be ACTIVE or INACTIVE");
   }
   // pointId alias support
   if (!data.distributionPointsId && (payload.distributionPointId || payload.pointId)) {
@@ -206,8 +243,35 @@ const createOutlet = async (user: ScopeUser, payload: any) => {
   });
 };
 
+// Outlet edit — BM/CX/Super sorasori, onno user shudhu BM-er deowa
+// OutletEditPermission thakle. Permission na thakle backend 403.
+// Scope-o thakbe: unscoped permission-e nijer scope-er outlet-i edit hobe,
+// point-scoped permission-e oi point-er outlet scope-er baire holeo hobe.
 const updateOutlet = async (user: ScopeUser, id: string, payload: any) => {
-  await getOutletById(user, id);
+  const before = await prisma.outlet.findUnique({ where: { id } });
+  if (!before) throw new AppError(status.NOT_FOUND, "Outlet not found");
+  const { via, permission } =
+    await outletEditPermissionService.assertCanEditOutlet(
+      user,
+      before.distributionPointsId,
+    );
+  const pointScopedGrant =
+    via === "permission" &&
+    permission?.pointId &&
+    permission.pointId === before.distributionPointsId;
+  if (!pointScopedGrant) {
+    const allowedPointIds = await getAllowedPointIds(user);
+    if (
+      allowedPointIds !== null &&
+      (!before.distributionPointsId ||
+        !allowedPointIds.includes(before.distributionPointsId))
+    ) {
+      throw new AppError(
+        status.FORBIDDEN,
+        "Forbidden access! This outlet is outside your scope.",
+      );
+    }
+  }
   const data = pickFields(payload);
   if (data.distributionPointsId) {
     await assertPointAccess(user, data.distributionPointsId);
@@ -226,13 +290,37 @@ const updateOutlet = async (user: ScopeUser, id: string, payload: any) => {
     });
     if (!sku) throw new AppError(status.BAD_REQUEST, "Invalid sttSkuId");
   }
-  return prisma.outlet.update({
+  const updated = await prisma.outlet.update({
     where: { id },
     data,
     include: {
       distributionPoints: { select: { id: true, name: true, code: true } },
     },
   });
+  // Audit — ke kon outlet edit korlo, ager value -> notun value
+  const changes: Record<string, { from: any; to: any }> = {};
+  for (const field of Object.keys(data)) {
+    const from = (before as any)[field] ?? null;
+    const to = (updated as any)[field] ?? null;
+    if (from !== to) changes[field] = { from, to };
+  }
+  if (Object.keys(changes).length > 0) {
+    await writeAuditLog(user, {
+      action: "OUTLET_UPDATED",
+      module: "OUTLET",
+      entity: "Outlet",
+      entityId: updated.id,
+      pointId: updated.distributionPointsId,
+      details: {
+        prismID: updated.prismID,
+        retailerName: updated.retailerName,
+        via,
+        permissionId: permission?.id || null,
+        changes,
+      },
+    });
+  }
+  return updated;
 };
 
 export const outletService = {

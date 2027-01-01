@@ -21,6 +21,7 @@ model DistributionPoints {
   retailerPrices       RetailerPrice[]
   byOutletStts         ByOutletStt[]
   routeSubmitStatuses  RouteSubmitStatus[]
+  outletEditPermissions OutletEditPermission[]
 
   @@index([territoryId, distributionHouseId])
   @@map("distribution_points")

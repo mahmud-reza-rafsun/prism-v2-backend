@@ -21,6 +21,9 @@ model Outlet {
   tpg                  String
   pmmInformation       String?
   dccScope             String?
+  // Outlet edit-e address/status — model-e chilo na, additive jog kora holo
+  address              String?
+  status               OutletStatus        @default(ACTIVE)
   createdAt            DateTime            @default(now())
   updatedAt            DateTime            @updatedAt
   distributionPointsId String?
@@ -30,4 +33,27 @@ model Outlet {
 
   @@index([distributionPointsId])
   @@map("outlet_name")
+}
+
+// Outlet edit privilege — BM/CX(ADMIN)/SUPER_ADMIN grant korle onno user
+// outlet edit korte parbe, age na. pointId thakle shudhu oi point-er
+// outlet, na thakle nijer scope-er sob outlet. Revoke hole revokedAt boshe,
+// abar grant korle eki row reactivate hoy (history audit log-e thake).
+model OutletEditPermission {
+  id         String              @id @default(uuid())
+  userId     String
+  grantedBy  String
+  grantedAt  DateTime            @default(now())
+  revokedAt  DateTime?
+  revokedBy  String?
+  pointId    String?
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+  user       User                @relation("OutletEditPermissions", fields: [userId], references: [id], onDelete: Cascade)
+  granter    User                @relation("OutletEditPermissionsGranted", fields: [grantedBy], references: [id], onDelete: Restrict)
+  point      DistributionPoints? @relation(fields: [pointId], references: [id], onDelete: Restrict)
+
+  @@index([userId, revokedAt])
+  @@index([pointId])
+  @@map("outlet_edit_permission")
 }

@@ -24,6 +24,8 @@ model User {
 
   accounts Account[]
   sessions Session[]
+  outletEditPermissions        OutletEditPermission[] @relation("OutletEditPermissions")
+  outletEditPermissionsGranted OutletEditPermission[] @relation("OutletEditPermissionsGranted")
 
   @@index([regionId])
   @@index([areaId])

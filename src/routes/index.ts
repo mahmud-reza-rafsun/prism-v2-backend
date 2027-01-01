@@ -6,6 +6,7 @@ import { distributionRoutes } from "../modules/distribution/distribution.route";
 import { territoryRoutes } from "../modules/territory/territory.route";
 import { distributionPointRoutes } from "../modules/distributionPoint/distributionPoint.route";
 import { outletRoutes } from "../modules/outlet/outlet.route";
+import { outletEditPermissionRoutes } from "../modules/outlet/outlet-edit-permission.route";
 import { shipmentOrderRoutes } from "../modules/shipment-order/shipment-order.route";
 import { distributorPriceRoutes } from "../modules/distributorPrice/distributorPrice.route";
 import { newShipmentRoutes } from "../modules/new-shipment/new-shipment.route";
@@ -19,9 +20,6 @@ import { reportsRoutes } from "../modules/reports/reports.route";
 import { dashboardRoutes } from "../modules/dashboard/dashboard.route";
 import { userRoutes } from "../modules/user/user.route";
 import { systemRoutes } from "../modules/system/system.route";
-import { qcRoutes } from "../modules/qc/qc.route";
-import { backMarginRoutes } from "../modules/back-margin/back-margin.route";
-import { userAccessRoutes } from "../modules/user-access/user-access.route";
 
 const router = Router();
 
@@ -40,6 +38,9 @@ router.use("/shipment-date", shipmentDateRoute);
 
 // Notun module gulo (additive — existing route bad deowa hoyni)
 router.use("/master-data", masterDataRoutes);
+// Outlet edit privilege — /edit-permissions ar PATCH /:id age match hobe,
+// baki outlet route outletRoutes-ei thaklo
+router.use("/outlet", outletEditPermissionRoutes);
 router.use("/outlet", outletRoutes);
 router.use("/web-entry", webEntryRoutes);
 router.use("/stock", stockRoutes);
@@ -50,8 +51,5 @@ router.use("/dashboard", dashboardRoutes);
 router.use("/user", userRoutes);
 router.use("/users", userRoutes);
 router.use("/system", systemRoutes);
-router.use("/qc", qcRoutes);
-router.use("/back-margin", backMarginRoutes);
-router.use("/user-access", userAccessRoutes);
 
 export const apiRoutes = router;
