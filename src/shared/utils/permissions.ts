@@ -7,7 +7,12 @@ import { Role } from "@prisma/client";
 
 export const PERMISSIONS = {
   dashboard: { view: "ALL" },
-  retailer: { view: "ALL", export: "ALL" },
+  retailer: {
+    view: "ALL",
+    export: "ALL",
+    // Excel upload shudhu BM / CX Admin (ADMIN) / Super Admin
+    upload: [Role.SUPER_ADMIN, Role.ADMIN, Role.BUSINESS_MANAGER],
+  },
   stock: {
     view: "ALL",
     entry: [
