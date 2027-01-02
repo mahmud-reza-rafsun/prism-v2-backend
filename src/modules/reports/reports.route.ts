@@ -6,14 +6,17 @@ import { reportsController } from "./reports.controller";
 
 const router = Router();
 
-// Sob report read — role scope filter service e
-router.get("/sss", checkAuth(...ALL_ROLES), reportsController.getSss);
-router.get("/route-wise-stt", checkAuth(...ALL_ROLES), reportsController.getRouteWiseStt);
-router.get("/route-wise-memo", checkAuth(...ALL_ROLES), reportsController.getRouteWiseMemo);
-router.get("/by-outlet", checkAuth(...ALL_ROLES), reportsController.getByOutlet);
-router.get("/by-outlet-stt", checkAuth(...ALL_ROLES), reportsController.getByOutletStt);
-router.get("/by-outlet-memo", checkAuth(...ALL_ROLES), reportsController.getByOutletMemo);
-router.get(["/ds-rrs", "/dsrrs"], checkAuth(...ALL_ROLES), reportsController.getDsRrs);
+// Extra reports (SSS / route-wise / by-outlet / DS RRS) are not in the
+// live BM portal, so BUSINESS_MANAGER cannot access them. Portal reports
+// below stay open to all roles, with scope filtering in the service.
+const extraReportViewers = ALL_ROLES.filter((r) => r !== Role.BUSINESS_MANAGER);
+router.get("/sss", checkAuth(...extraReportViewers), reportsController.getSss);
+router.get("/route-wise-stt", checkAuth(...extraReportViewers), reportsController.getRouteWiseStt);
+router.get("/route-wise-memo", checkAuth(...extraReportViewers), reportsController.getRouteWiseMemo);
+router.get("/by-outlet", checkAuth(...extraReportViewers), reportsController.getByOutlet);
+router.get("/by-outlet-stt", checkAuth(...extraReportViewers), reportsController.getByOutletStt);
+router.get("/by-outlet-memo", checkAuth(...extraReportViewers), reportsController.getByOutletMemo);
+router.get(["/ds-rrs", "/dsrrs"], checkAuth(...extraReportViewers), reportsController.getDsRrs);
 
 // ADS + STT report download (CSV)
 router.get("/ads", checkAuth(...ALL_ROLES), reportsController.getAds);

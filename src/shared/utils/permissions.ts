@@ -71,8 +71,8 @@ export const PERMISSIONS = {
     ],
   },
   userAccessReview: {
-    view: [Role.SUPER_ADMIN, Role.ADMIN, Role.HEAD_OF_TRADE],
-    review: [Role.SUPER_ADMIN, Role.ADMIN, Role.HEAD_OF_TRADE],
+    view: [Role.SUPER_ADMIN, Role.ADMIN, Role.HEAD_OF_TRADE, Role.BUSINESS_MANAGER],
+    review: [Role.SUPER_ADMIN, Role.ADMIN, Role.HEAD_OF_TRADE, Role.BUSINESS_MANAGER],
   },
   userManagement: {
     view: [Role.SUPER_ADMIN, Role.ADMIN, Role.HEAD_OF_TRADE],
@@ -86,9 +86,9 @@ export const PERMISSIONS = {
   auditLog: {
     view: [
       Role.SUPER_ADMIN, Role.ADMIN, Role.HEAD_OF_TRADE,
-      Role.REGIONAL_MANAGER, Role.BUSINESS_MANAGER,
+      Role.REGIONAL_MANAGER,
     ],
-    export: [Role.SUPER_ADMIN, Role.ADMIN, Role.BUSINESS_MANAGER],
+    export: [Role.SUPER_ADMIN, Role.ADMIN, Role.REGIONAL_MANAGER],
   },
 } as const;
 
@@ -97,5 +97,4 @@ export const AUDIT_VIEWERS: Role[] = [
   Role.ADMIN,
   Role.HEAD_OF_TRADE,
   Role.REGIONAL_MANAGER,
-  Role.BUSINESS_MANAGER,
 ];
